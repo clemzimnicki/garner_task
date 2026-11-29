@@ -954,6 +954,20 @@
     var hue_block_defs       = buildHueTask(hue_task_pair);
     var lightness_block_defs = buildLightnessTask(light_task_pair);
 
+    // --- Halfway break between the two tasks (hue <-> lightness) ---
+    var garner_halfway_break = {
+        type: jsPsychHtmlKeyboardResponse,
+        choices: [" "],
+        post_trial_gap: 1000,
+        data: { task: 'garner_break' },
+        stimulus:
+            "<p><strong>Good job, you're halfway through this part of the experiment!</strong></p>" +
+            "<p>Feel free to take a short break.</p>" +
+            "<p>In the second half, you will sort a new set of colors in a different way.<br>" +
+            "Read the instructions before each round carefully.</p>" +
+            "<p>Press the space bar when you are ready to continue.</p>"
+    };
+
     // --- Push task 1 to timeline ---
     if (garner_condition === 'A') {
         // Task 1: HUE (blue/brown), Task 2: LIGHTNESS (purple/green)
@@ -962,6 +976,8 @@
             timeline.push(makeHueInstructions(def.colors, i + 1));
             timeline.push(makeGarnerBlock(def.colors, def.type, i + 1, 'hue'));
         });
+
+        timeline.push(garner_halfway_break);
 
         //timeline.push(makeLightnessTaskIntro(light_task_pair));
         lightness_block_defs.forEach(function (def, i) {
@@ -975,6 +991,8 @@
             timeline.push(makeLightnessInstructions(def.colors, i + 1));
             timeline.push(makeGarnerBlock(def.colors, def.type, i + 1, 'lightness'));
         });
+
+        timeline.push(garner_halfway_break);
 
         //timeline.push(makeHueTaskIntro(hue_task_pair));
         hue_block_defs.forEach(function (def, i) {

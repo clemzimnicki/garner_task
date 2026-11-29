@@ -650,12 +650,17 @@
         };
       
 
+    // The color is drawn inline with the same monitor-adjusted hex as the
+    // triplet task (adjustedHex). Colors not in the calibration tables, such
+    // as the practice yellows/reds, are shown unchanged.
     var garner_trial = {
-        type: jsPsychImageKeyboardResponse,
-        stimulus: jsPsych.timelineVariable('stim'),
-        stimulus_height: 200,
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: function () {
+            return garnerSquare(jsPsych.evaluateTimelineVariable('stim'), 200);
+        },
         choices: ['arrowleft', 'arrowright'],
         data: {
+            stim_hex_shown: function () { return adjustedHex(jsPsych.evaluateTimelineVariable('stim')); },
             task: 'garner',
             block_type: jsPsych.timelineVariable('block_type'),
             block_num: jsPsych.timelineVariable('block_num'),
@@ -665,7 +670,9 @@
             correct_response: jsPsych.timelineVariable('correct_response')
         },
         on_finish: function (data) {
-            data.correct = (data.response === data.correct_response);
+            // jsPsych 8 records keys as typed (e.g. 'ArrowLeft'); compare ignoring case
+            data.correct = (data.response !== null &&
+                data.response.toLowerCase() === data.correct_response.toLowerCase());
         }
     };
     // --- feedback shown right after each trial (practice only) ---
@@ -718,8 +725,14 @@
     }
 
     // --- per-block instructions ---
+    // one solid color square, using the same monitor-adjusted hex as the triplet task
+    function garnerSquare(c, size, extraStyle) {
+        return '<div style="width:' + size + 'px; height:' + size + 'px; margin:auto; ' +
+               'background-color:' + adjustedHex(c) + ';' + (extraStyle || '') + '"></div>';
+    }
+    // instruction swatch
     function garnerImg(c) {
-        return '<img src="' + c + '" style="width:90px; height:90px; margin:6px; border:1px solid #000;">';
+        return garnerSquare(c, 90, ' margin:6px auto; border:1px solid #000;');
     }
 
 

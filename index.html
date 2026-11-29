@@ -307,7 +307,10 @@
     var preload = {
         type: jsPsychPreload,
         auto_preload: true,
-        images: colorHex.concat(categoryStims),
+        images: colorHex.concat(categoryStims, [
+            "practice_garner/FFE79A.png", "practice_garner/E5C45D.png",
+            "practice_garner/C45259.png", "practice_garner/982936.png"
+        ]),
         show_progress_bar: true,
         message: "Loading experiment files...",
         error_message: "Oops! There's a problem loading files. Please refresh the page to try again."
@@ -488,6 +491,12 @@
        48 trials per block.
     ---------------------------------------------------------------------------------- */
 
+    // --- practice colors (yellow vs red; not used in the main task) ---
+    var P_LIGHT_YELLOW = "practice_garner/FFE79A.png";
+    var P_DARK_YELLOW  = "practice_garner/E5C45D.png";
+    var P_LIGHT_RED    = "practice_garner/C45259.png";
+    var P_DARK_RED     = "practice_garner/982936.png";
+
     
 
     // --- the eight garner colors ---
@@ -499,6 +508,12 @@
     var G_DARK_GREEN  = "img_garner/184415.png";
     var G_LIGHT_PURPLE  = "img_garner/D5A9E4.png";
     var G_LIGHT_GREEN = "img_garner/96C58C.png";
+
+
+    // practice hue groupings
+    var garner_yellow = [P_DARK_YELLOW, P_LIGHT_YELLOW];
+    var garner_red    = [P_DARK_RED,    P_LIGHT_RED];
+    var garner_practice_colors = garner_yellow.concat(garner_red);
 
     // hue groupings
     var garner_blue  = [G_DARK_BLUE,  G_LIGHT_BLUE];
@@ -514,6 +529,7 @@
 
 
     var GARNER_TRIALS_PER_BLOCK = 48;
+    var GARNER_PRACTICE_TRIALS  = 12;  // 3 per practice color
 
     // --- Randomly assign participant to counterbalancing condition ---
     // garner_condition sets which DIMENSION is done first:
@@ -537,6 +553,7 @@
     var light_task_pair = (garner_condition === 'A') ? garner_pair_second : garner_pair_first;
 
     // --- Randomize category->side mapping per participant, per task ---
+
     // HUE task: for BB pair, blue vs brown; for PG pair, purple vs green
     var hue_cat1_side = Math.random() < 0.5 ? 'left' : 'right';
     var hue_cat1_key  = (hue_cat1_side === 'left') ? 'arrowleft' : 'arrowright';
@@ -547,7 +564,13 @@
     var dark_key  = (dark_side === 'left') ? 'arrowleft' : 'arrowright';
     var light_key = (dark_side === 'left') ? 'arrowright' : 'arrowleft';
 
+    // PRACTICE task: yellow vs red
+    var practice_yellow_side = Math.random() < 0.5 ? 'left' : 'right';
+    var practice_yellow_key  = (practice_yellow_side === 'left') ? 'arrowleft' : 'arrowright';
+    var practice_red_key     = (practice_yellow_side === 'left') ? 'arrowright' : 'arrowleft';
+
     jsPsych.data.addProperties({
+        garner_practice_yellow_side: practice_yellow_side,
         garner_hue_task_pair:   hue_task_pair,
         garner_light_task_pair: light_task_pair,
         garner_hue_cat1_side:   hue_cat1_side,  // cat1 = blue (BB) or purple (PG)
@@ -578,6 +601,14 @@
     // --- Correct key for LIGHTNESS task ---
     function lightnessCorrectKey(color) {
         return (garnerLightness(color) === 'dark') ? dark_key : light_key;
+    }
+
+    // --- Correct key / category for PRACTICE task ---
+    function practiceCategory(color) {
+        return (garner_yellow.indexOf(color) !== -1) ? 'yellow' : 'red';
+    }
+    function practiceCorrectKey(color) {
+        return (practiceCategory(color) === 'yellow') ? practice_yellow_key : practice_red_key;
     }
 
     // --- Label helpers for instructions ---
@@ -631,8 +662,7 @@
             data.correct = (data.response === data.correct_response);
         }
     };
-/*
-    // --- feedback shown right after each trial ---
+    // --- feedback shown right after each trial (practice only) ---
     var garner_feedback = {
         type: jsPsychHtmlKeyboardResponse,
         choices: "NO_KEYS",
@@ -648,12 +678,35 @@
                 : '<p style="font-size:44px; color:#e74c3c;">Incorrect</p>';
         }
     };
-*/
-    // one trial = fixation -> color -> feedback
+
+    // one trial = fixation -> color
     function makeGarnerBlock(colors, blockType, blockNum, taskType) {
         return {
             timeline: [fixation, garner_trial], //garner_feedback
             timeline_variables: makeGarnerVars(colors, blockType, blockNum, taskType),
+            randomize_order: true
+        };
+    }
+
+    // --- practice block: all 4 practice colors, half-length, with feedback ---
+    function makePracticeBlock() {
+        var perColor = Math.floor(GARNER_PRACTICE_TRIALS / garner_practice_colors.length);
+        var vars = [];
+        garner_practice_colors.forEach(function (c) {
+            for (var k = 0; k < perColor; k++) {
+                vars.push({
+                    stim: c,
+                    category: practiceCategory(c),
+                    correct_response: practiceCorrectKey(c),
+                    block_type: 'practice',
+                    block_num: 0,
+                    task_type: 'practice'
+                });
+            }
+        });
+        return {
+            timeline: [fixation, garner_trial, garner_feedback],
+            timeline_variables: vars,
             randomize_order: true
         };
     }
@@ -666,19 +719,54 @@
 
     // define testing instructions
      var instr_garner = {
-      type: jsPsychHtmlButtonResponse, 
+      type: jsPsychHtmlKeyboardResponse, 
       stimulus: "<p>In the first part of the experiment, you will sort two sets of colors.<br>" +
         "You will be shown colors and the correct categories to sort them into. Then, on each trial,<br>" +
         "you will see one color at a time. Press the <strong>left</strong> or <strong>right</strong> arrow keys to " +
         "place it in the correct category.</p>" +
-        "<p>Try to respond as quickly as you can without making mistakes." +
-        "There are several rounds, with short breaks in between.</p>" +
-        "<p>Click 'Continue' to begin.</p>",
-        choices: ["Continue"],
+        "<p>Try to respond as quickly as you can without making mistakes.<br>" +
+        "There will first be a practice round with feedback.</p>" +
+        "<p>Press the space bar to move on.</p>",
+        choices: [" "],
         post_trial_gap: 2000,
     };
 
+  // Instructions for Practice task blocks
+  function makePracticeInstructions() {
+        var leftColors  = garner_practice_colors.filter(function (c) { return practiceCorrectKey(c) === 'arrowleft'; });
+        var rightColors = garner_practice_colors.filter(function (c) { return practiceCorrectKey(c) === 'arrowright'; });
+        var leftHTML  = leftColors.map(garnerImg).join('');
+        var rightHTML = rightColors.map(garnerImg).join('');
+        return {
+            type: jsPsychHtmlKeyboardResponse,
+            choices: [" "],
+            post_trial_gap: 500,
+            stimulus:
+                "<p><strong>Practice Round</strong></p>" +
+                "<p>Sort the colors as quickly and accurately as you can.<br>" +
+                "When you see the colors on the <strong>left</strong>, press the <strong>left</strong> arrow key.<br>" +
+                "When you see the colors on the <strong>right</strong>, press the <strong>right</strong> arrow key.<br>" +
+                "You will be told after each response whether you were correct.<br>" +
+                "<div style='display:flex; justify-content:center; gap:120px; margin:30px 0; color:white;'>" +
+                    "<div><div style='font-size:48px;'>&larr;</div>" +
+                    "<div style='margin-bottom:6px;'>Left arrow key</div>" + leftHTML + "</div>" +
+                    "<div><div style='font-size:48px;'>&rarr;</div>" +
+                    "<div style='margin-bottom:6px;'>Right arrow key</div>" + rightHTML + "</div>" +
+                "</div>" +
+                "Press the space bar to begin the practice.</p>"
+        };
+    }
 
+   // define testing instructions
+   var practice_end = {
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: "<p>You have finished the practice round!<br>" +
+        "In the rest of the task, you will not be told if your answer was correct or incorrect.<br>" +
+        "Otherwise, it will be identical to the practice round. There will be several rounds, with short breaks in between." +
+        "<p>Press the space bar to move on.</p>",
+        choices: [" "],
+        post_trial_gap: 2000,
+    };
 
     // Instructions for HUE task blocks
     function makeHueInstructions(colors, blockNum) {
@@ -690,8 +778,8 @@
         var leftHTML  = leftColors.map(garnerImg).join('');
         var rightHTML = rightColors.map(garnerImg).join('');
         return {
-            type: jsPsychHtmlButtonResponse,
-            choices: ["Continue"],
+            type: jsPsychHtmlKeyboardResponse,
+            choices: [" "],
             post_trial_gap: 500,
             stimulus:
                 "<p><strong>Round " + blockNum + "</strong></p>" +
@@ -704,8 +792,7 @@
                     "<div><div style='font-size:48px;'>&rarr;</div>" +
                     "<div style='margin-bottom:6px;'>Right arrow key</div>" + rightHTML + "</div>" +
                 "</div>" +
-                //"<p>You will get feedback after each response. " +
-                "Click 'Continue' to begin.</p>"
+                "Press the space bar to begin.</p>"
         };
     }
 
@@ -719,8 +806,8 @@
         var leftHTML  = leftColors.map(garnerImg).join('');
         var rightHTML = rightColors.map(garnerImg).join('');
         return {
-            type: jsPsychHtmlButtonResponse,
-            choices: ["Continue"],
+            type: jsPsychHtmlKeyboardResponse,
+            choices: [" "],
             post_trial_gap: 500,
             stimulus:
                 "<p><strong>Round " + blockNum + "</strong></p>" +
@@ -733,8 +820,7 @@
                     "<div><div style='font-size:48px;'>&rarr;</div>" +
                     "<div style='margin-bottom:6px;'>Right arrow key</div>" + rightHTML + "</div>" +
                 "</div>" +
-                //"<p>You will get feedback after each response. " +
-                "Click 'Continue' to begin.</p>"
+                "Press the space bar to begin.</p>"
         };
     }
 
@@ -840,7 +926,11 @@
     }
 */
 
-    timeline.push(instr_garner)
+    timeline.push(instr_garner);
+    // --- Practice round (yellow vs red, with feedback) ---
+    timeline.push(makePracticeInstructions());
+    timeline.push(makePracticeBlock());
+    timeline.push(practice_end);
     // --- Assemble both tasks ---
     var hue_block_defs       = buildHueTask(hue_task_pair);
     var lightness_block_defs = buildLightnessTask(light_task_pair);
@@ -890,7 +980,7 @@
           
     /* define testing instructions */
     var instructions_triplets = {
-      type: jsPsychHtmlButtonResponse, // CHANGE THIS (instructions)
+      type: jsPsychHtmlKeyboardResponse, // CHANGE THIS (instructions)
       stimulus: "<p>In the next part of the experiment, you will judge color similarity. On each trial, you will see three images:<br>" +
         "one target item on top, and two choices beneath the target item. For each trial,<br>"+
         "<strong>please select the item that is most like the target item.</strong><br>"+
@@ -898,8 +988,8 @@
         "If you think the color on the <strong>right</strong> is most similar to the color on top, please press the right arrow key.<br>" +
         "<p>There may be trials with no obvious answer. In those cases, use your best judgment." +
         "<p>There will be 3 rounds of this task with 280 trials per round. You will have the opportunity to take breaks between rounds. </p>"+
-          "<p>Click 'Continue' to begin the test.</p>",
-        choices: ["Continue"],
+          "<p>Press the space bar to begin.</p>",
+        choices: [" "],
         post_trial_gap: 2000,
         on_finish: function(){
             shuffle(validation_concat);
@@ -1182,10 +1272,10 @@
     };
 
     var quick_break = {
-        type: jsPsychHtmlButtonResponse,
-        stimulus: "Nice job! Feel free to take a quick break, then click 'Continue' when you are ready proceed to the next round." +
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: "Nice job! Feel free to take a quick break, then press the space bar when you are ready proceed to the next round." +
         "<p>Remember, your task is to <strong>select the item most similar to the item on top.</strong>",
-        choices: ["Continue"]
+        choices: [" "]
     };
         
 

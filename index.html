@@ -2,29 +2,27 @@
 <html>
   <head>
     <title>Garner task</title>  <!-- CHANGE THIS (title) -->
-    <script src="jspsych/jspsych.js"></script>
-    <script src="jspsych/plugin-image-button-response.js"></script>
-    <script src="jspsych/plugin-html-keyboard-response.js"></script>
-    <script src="jspsych/plugin-html-button-response.js"></script>
-    <script src="jspsych/plugin-image-keyboard-response.js"></script>
+    <script src="https://unpkg.com/jspsych@8.4.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.2.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-image-keyboard-response@2.2.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-image-button-response@2.2.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-fullscreen@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-audio-button-response@2.1.1"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-multi-select@2.1.1"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-html-form@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-text@2.1.1"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-survey-likert@2.2.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-call-function@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-preload@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/extension-pipe@0.2.0"></script>
     <script src="jspsych/plugin-image-text-responseMAS.js"></script>
-    <script src="jspsych/plugin-fullscreen.js"></script>
-    <script src="jspsych/plugin-audio-button-response.js"></script>
-    <script src="jspsych/plugin-image-keyboard-response.js"></script>
-    <script src="jspsych/plugin-survey-multi-select.js"></script>
-    <script src="jspsych/plugin-survey-html-form.js"></script>
-    <script src="jspsych/plugin-survey-text.js"></script>
-    <script src="jspsych/plugin-survey-likert.js"></script>
-    <script src="jspsych/plugin-call-function.js"></script>
-    <script src="jspsych/plugin-preload.js"></script>
-    <script src="jspsych/plugin-image-button-response.js"></script>
     <script src ="colorNames.json"></script>
     <script src ="garnerNames.js"></script>
     <script src ="checkTrials.json"></script>
     <script src ="validationPicked.json"></script>
     <script src ="validationRandom.json"></script>
-    <script src="https://unpkg.com/@jspsych-contrib/plugin-pipe"></script>
-    <link href="jspsych/jspsych.css" rel="stylesheet" type="text/css" />
+    <link href="https://unpkg.com/jspsych@8.4.0/css/jspsych.css" rel="stylesheet" type="text/css" />
     
     <style>
         #wrapper {
@@ -42,25 +40,42 @@
   </head>
   <body></body>
   <script>
-    //<script src="https://unpkg.com/jspsych@8.0.2"><script>
-   // <script src="https://unpkg.com/@jspsych-contrib/plugin-pipe"><script>
-    //<script src="https://unpkg.com/jspsych@7.3.4">
+   // Shown by the pipe extension once the data upload finishes (see initJsPsych)
+   var goodbye_message = "<p>Great job! You have finished the experiment. <br> "
+        + "Many researchers argue that even though people can differ in their experiences, biological constraints "
+        + "lead to most having very similar representations of the world, so that, for example, our representations of "
+        + "animals remain very similar between people. "
+        + "We think that the amount that people differ has been consistently underestimated. One way that we are testing for this is "
+        + "through similarity tasks like the one in this experiment. We expect that people will systematically differ in their "
+        + "perceptions of how similar colors are to each other. "
+        + "Please call the experimenter. Thank you for participating!</p>";
 
+    // Data is saved through DataPipe (pipe.jspsych.org) with the pipe extension.
+    // It streams each trial as it finishes, so partial sessions are kept, and
+    // submits the full CSV when the experiment ends. No save trial is needed.
     var jsPsych = initJsPsych({
-        show_progress_bar:false,
-        on_data_update: function(){
-            jsPsych.data.addProperties({worker_id: urlvar.workerId});
-        },
-        on_finish: function(){
-            jsPsych.data.addProperties({worker_id: urlvar.workerId});
-        },
-        max_load_time: 120000
+        show_progress_bar: false,
+        extensions: [
+            {
+                type: jsPsychExtensionPipe,
+                params: {
+                    experiment_id: "hV3miAxsvztC",
+                    filename: () => filename,
+                    done_message: goodbye_message
+                }
+            }
+        ],
+        on_finish: function () {
+            // local backup copy on the lab computer
+            jsPsych.data.get().localSave('csv', filename);
+        }
     });
 
     //set bg color to medium gray
     document.body.style.backgroundColor = "rgb(89,89,89)" //(D65 illuminant gray)
 
-    var jsPsych = initJsPsych();
+    // random ID, used to keep each participant's file name unique
+    var subject_id = jsPsych.randomization.randomID(10);
 
     // capture info from Prolific
     //var subject_id = jsPsych.data.getURLVariable('PROLIFIC_PID');
@@ -75,6 +90,7 @@
    */ 
     // generating a user id and file name for SONA
     var secret_code = jsPsych.data.urlVariables().id;
+    jsPsych.data.addProperties({ subject_id: subject_id, secret_code: secret_code });
 
     // ============================================================
     //  MONITOR SELECTION
@@ -282,18 +298,7 @@
                '</div>';
     }
 
-    var filename = "garner_" + secret_code + ".csv"; // CHANGE THIS (file name)
-
-
-    // this is to save to OSF using DataPipe
-    //if want to save data more often, copy this and change the name, and save halfway through
-        const save_data = {
-        type: jsPsychPipe,
-        action: "save",
-        experiment_id: "e1gAJWvZcifM",
-        filename: filename,
-        data_string: ()=>jsPsych.data.get().csv()
-        };
+    var filename = "garner_" + secret_code + "_" + subject_id + ".csv"; // CHANGE THIS (file name)
           /* create timeline */
     var timeline = [];
       
@@ -655,7 +660,8 @@
             block_type: jsPsych.timelineVariable('block_type'),
             block_num: jsPsych.timelineVariable('block_num'),
             stim: jsPsych.timelineVariable('stim'),
-            hue: jsPsych.timelineVariable('hue'),
+            category: jsPsych.timelineVariable('category'),
+            task_type: jsPsych.timelineVariable('task_type'),
             correct_response: jsPsych.timelineVariable('correct_response')
         },
         on_finish: function (data) {
@@ -1006,15 +1012,15 @@
     // define the trials!
     var trial = {
         type: jsPsychHtmlKeyboardResponse,
-        stimulus: function () { return colorSquare(jsPsych.timelineVariable('item')); },
+        stimulus: function () { return colorSquare(jsPsych.evaluateTimelineVariable('item')); },
         choices: ['ArrowLeft', 'ArrowRight'],
         on_start: function (trial) {
             shuffle(stimuli_arr);
             arr_pair = getRandomItems(stimuli_arr);
             // the following makes sure the choices and stimulus are NOT the same!
             while (
-                arr_pair[0] == jsPsych.timelineVariable('item') ||
-                arr_pair[1] == jsPsych.timelineVariable('item')
+                arr_pair[0] == jsPsych.evaluateTimelineVariable('item') ||
+                arr_pair[1] == jsPsych.evaluateTimelineVariable('item')
             ) {
                 arr_pair = getRandomItems(stimuli_arr);
             }
@@ -1124,13 +1130,13 @@
     // Define the attention checks with keyboard responses
     var check_trial = {
         type: jsPsychHtmlKeyboardResponse,
-        stimulus: function () { return colorSquare(jsPsych.timelineVariable('head')); },  // Display the head color
+        stimulus: function () { return colorSquare(jsPsych.evaluateTimelineVariable('head')); },  // Display the head color
         choices: ['ArrowLeft', 'ArrowRight'],  // Use arrow keys for choices
 
         on_start: function (trial) {
             arr_pair = [
-                jsPsych.timelineVariable('choice_1'),
-                jsPsych.timelineVariable('choice_2')
+                jsPsych.evaluateTimelineVariable('choice_1'),
+                jsPsych.evaluateTimelineVariable('choice_2')
             ];
 
             // Set the prompt to display the two choice images with space between them
@@ -1162,11 +1168,11 @@
 
             // Log the values for debugging
             console.log("Selected Index:", data.selected_index);
-            console.log("Correct Choice (from timeline variable):", Number(jsPsych.timelineVariable("correct_choice")));
+            console.log("Correct Choice (from timeline variable):", Number(jsPsych.evaluateTimelineVariable("correct_choice")));
 
 
             // Check if the selected image is the correct choice
-            if (data.selected_index == Number(jsPsych.timelineVariable("correct_choice"))) {
+            if (data.selected_index == Number(jsPsych.evaluateTimelineVariable("correct_choice"))) {
                 data.correct = true;
                 console.log("Correct choice made!");
             } else {
@@ -1506,37 +1512,12 @@ var demographics = {
 
       
       
-   var goodbye = {
-      type: jsPsychHtmlButtonResponse,
-      stimulus: function(){
-        jsPsych.data.get().localSave('csv', "categories_" + secret_code + ".csv");
-        output = "<p>Great job! You have finished the experiment. <br> "
-        + "Many researchers argue that even though people can differ in their experiences, biological constraints "
-        + "lead to most having very similar representations of the world, so that, for example, our representations of "
-        + "animals remain very similar between people."
-        + "We think that the amount that people differ has been consistently underestimated. One way that we are testing for this is "
-        + "through similarity tasks like the one in this experiment. We expect that people will systematically differ in their "
-        + "perceptions of how similar colors are to each other."
-        + "Please call the experimenter. Thank you for participating!</p>"
-      return output;
-      },
-        choices: "NO_KEYS"
-   };
-  
-
-  
-
-    timeline.push(save_data);
-    timeline.push(goodbye);
-
-          //Exit fullscreen
+    //Exit fullscreen (last trial; the experiment then ends and the data is submitted)
     timeline.push({
-    type: 'fullscreen',
-    fullscreen_mode: false
-    })
+        type: jsPsychFullscreen,
+        fullscreen_mode: false
+    });
 
-    
-      
     jsPsych.run(timeline);
 
 
